@@ -1,0 +1,62 @@
+name: Exavier Apple silicon diagnostic (macOS 15)
+
+on:
+  push:
+    branches: [diagnostics/exavier-arm64-macos15]
+    paths:
+      - '.github/workflows/exavier-arm64-macos15.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  macos15-arm64:
+    name: Exavier native on macOS 15 (arm64)
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      PINNED_EXAVIER_SHA: fc17c973762eff03d058cdecfbbba9bfb80b31f5
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Verify native Apple silicon and select Xcode 26.3
+        run: |
+          sw_vers
+          uname -m
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = arm64
+          [[ "$(sw_vers -productVersion)" == 15.* ]]
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+          xcrun swift --version
+      - name: Check out the exact Exavier source from the original run
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.PINNED_EXAVIER_SHA }}
+          persist-credentials: false
+      - name: Verify the source checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "$PINNED_EXAVIER_SHA"
+          git log -1 --format='%H %s'
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Test script, speech alignment and transport logic
+        run: xcrun swift test --package-path macos
+      - name: Stage the pinned native utility host
+        run: python3 macos/prepare.py --output macos/.stage/ci
+      - name: Build and exercise both native editor and reader routes
+        run: python3 macos/smoke.py macos/.stage/ci --arch arm64
+      - name: Keep the synthetic-script visual checks with this run
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: exavier-macos15-arm64-smoke-screenshots
+          path: macos/.stage/ci/visual-checks/*/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
