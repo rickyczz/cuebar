@@ -1,0 +1,48 @@
+name: Baseline Windows launch (Cuebar 0.1.0, not Exavier)
+
+on:
+  push:
+    branches: [native-teleprompter]
+    paths: ['.github/workflows/windows-preview-baseline.yml']
+
+permissions: {}
+
+jobs:
+  frozen-preview:
+    name: Unchanged Windows x64 portable preview
+    runs-on: windows-2025
+    timeout-minutes: 9
+    steps:
+      - name: Verify the published artifact and launch it natively
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Expected native Windows x64' }
+          $work = Join-Path $env:RUNNER_TEMP 'cuebar-v010-baseline'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          $zip = Join-Path $work 'Cuebar-0.1.0-Windows-x64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/rickyczz/cuebar/releases/download/v0.1.0/Cuebar-0.1.0-Windows-x64.zip' -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+          if ($actual -ne '47b26c93043c12172671145a461d03b0393249f7f469ea5b9c90ddbf406dcf46') { throw 'Release checksum does not match' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $work
+          $appDir = Join-Path $work 'Cuebar'
+          $exe = Join-Path $appDir 'Cuebar.exe'
+          $app = Start-Process -FilePath $exe -WorkingDirectory $appDir -ArgumentList '--disable-gpu' -PassThru
+          try {
+            $until = (Get-Date).AddSeconds(60)
+            do {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw ('Cuebar quit early with exit code ' + $app.ExitCode) }
+              if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'Cuebar') {
+                Write-Output 'The released Cuebar 0.1.0 executable opened a native Windows window.'
+                break
+              }
+            } while ((Get-Date) -lt $until)
+            if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Cuebar') { throw 'Cuebar did not open its main window' }
+          } finally {
+            $app.Refresh()
+            if (-not $app.HasExited) {
+              if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(7000)) { Stop-Process -Id $app.Id -Force }
+            }
+          }
