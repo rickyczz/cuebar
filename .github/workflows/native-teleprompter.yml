@@ -1,0 +1,49 @@
+name: Cuebar native teleprompter checks
+
+on:
+  push:
+    branches: [native-teleprompter]
+    paths:
+      - 'macos/**'
+      - '.github/workflows/native-teleprompter.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cuebar-native-teleprompter
+  cancel-in-progress: true
+
+jobs:
+  appkit:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-26-intel
+            arch: x86_64
+    steps:
+      - name: Check out the native development branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Identify the Mac toolchain
+        run: |
+          xcodebuild -version
+          uname -m
+          xcrun swift --version
+      - name: Test script, speech alignment and transport logic
+        run: xcrun swift test --package-path macos
+      - name: Stage the pinned native utility host
+        run: python3 macos/prepare.py --output macos/.stage/ci
+      - name: Build and exercise the native editor and reader windows
+        run: python3 macos/smoke.py macos/.stage/ci --arch ${{ matrix.arch }}
