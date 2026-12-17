@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Cuebar</title><link rel="stylesheet" href="style.css">
+</head><body>
+<div id="shell">
+<aside class="rail">
+<div class="brand"><img src="assets/cuebar.svg" alt="" width="33" height="33">Cuebar</div>
+<button id="palette" class="search"><i data-i="Search" data-size="15"></i>Quick actions<kbd id="shortcut">Ctrl K</kbd></button>
+<nav>
+<div class="sectionname">Studio</div>
+<button data-tab="studio" class="selected"><i data-i="MonitorPlay"></i>Teleprompter</button>
+<button data-tab="camera"><i data-i="Video"></i>Rehearsal<span id="cameraDot" hidden></span></button>
+<button data-tab="timer"><i data-i="Timer"></i>Timer<span id="timerBadge"></span></button>
+<div class="sectionname">Toolkit</div>
+<button data-tab="notes"><i data-i="NotepadText"></i>Scratchpad</button>
+<button data-tab="snippets"><i data-i="Zap"></i>Snippets</button>
+<button data-tab="shelf"><i data-i="Layers"></i>File shelf</button>
+<button data-tab="clips"><i data-i="Clipboard"></i>Clipboard</button>
+<button data-tab="links"><i data-i="Link"></i>Clean links</button>
+<button data-tab="monitor"><i data-i="Activity"></i>System</button>
+</nav>
+<div class="railbottom">
+<div class="utility"><i data-i="Coffee" data-size="16"></i><div><strong>Keep awake</strong><small id="wakeStatus">Off</small></div><input id="awake" type="checkbox" class="switch" aria-label="Keep display awake"></div>
+<button data-tab="settings"><i data-i="Settings"></i>Preferences</button>
+</div>
+</aside>
+<main id="main">
+<header><h1 id="heading">Teleprompter</h1><span class="save" id="saveState"><i data-i="Check" data-size="13"></i>Saved locally</span>
+<div id="studioActions" class="row">
+<button id="import" class="secondary"><i data-i="FolderOpen" data-size="16"></i>Import</button>
+<button id="export" class="secondary"><i data-i="Download" data-size="16"></i>Export</button>
+<button id="launch" class="primary"><i data-i="Play" data-size="16"></i>Start reading</button>
+</div>
+<button id="jumpBack" class="primary" hidden><i data-i="MonitorPlay"></i>Back to script</button>
+</header>
+<div id="content">
+<section id="studio" class="view active">
+<div class="desk">
+<div class="scriptbar"><div id="tabs" aria-label="Script pages"></div><button class="iconbtn" id="addPage" title="Add a page" aria-label="Add a page"><i data-i="Plus"></i></button></div>
+<div class="paper">
+<div class="paperhead">
+<input id="title" type="text" maxlength="80" aria-label="Page title" placeholder="Untitled page">
+<button id="annotate" class="link" title="Insert a stage direction"><span class="bracket">[ ]</span> Cue</button>
+<button id="pageMenu" class="iconbtn" title="More page actions" aria-label="More page actions"><i data-i="Ellipsis"></i></button>
+</div>
+<div class="editor" id="editorBox">
+<div id="syntax" aria-hidden="true"></div>
+<textarea id="script" maxlength="250000" aria-label="Script text" placeholder="Paste your script, drop a script file, or start typing…" spellcheck="false"></textarea>
+<div id="liveScript" hidden></div>
+</div>
+<div class="paperfoot"><span id="wordCount"></span><span class="mini-dot"></span><span id="duration"></span><span id="pageCount"></span></div>
+</div>
+<div class="controller">
+<div class="controls"><button id="rewind" class="iconbtn" title="Restart" aria-label="Restart"><i data-i="RotateCcw"></i></button>
+<button id="back" class="iconbtn" title="Previous sentence" aria-label="Previous sentence"><i data-i="SkipBack"></i></button>
+<button id="preview" class="round" title="Preview in the editor" aria-label="Preview in the editor"><i data-i="Play" data-size="19"></i></button>
+<button id="next" class="iconbtn" title="Next sentence" aria-label="Next sentence"><i data-i="SkipForward"></i></button>
+<button id="stop" class="iconbtn" title="End playback" aria-label="End playback"><i data-i="Square"></i></button></div>
+<div class="timeline"><input id="seek" aria-label="Reading position" type="range" min="0" max="100" value="0" step=".1"><div><span id="position">00:00</span><span id="timeEnd">00:00</span></div></div>
+</div>
+<div id="playing" class="statusStrip"><span id="led"></span><span id="playLabel">Ready for preview</span><span id="level"></span><span id="playHelp">Preview here or open a floating reader</span></div>
+</div>
+<aside class="inspector">
+<div class="subhead"><h2>Reader setup</h2><button id="resetPrefs" class="iconbtn" title="Reset reader settings" aria-label="Reset reader settings"><i data-i="RotateCcw" data-size="15"></i></button></div>
+<fieldset id="config">
+<legend>Guidance</legend>
+<div id="modes" class="modegroup">
+<button data-mode="classic"><i data-i="AlignLeft" data-size="18"></i><span><strong>Classic</strong><small>Follow a steady pace</small></span><b></b></button>
+<button data-mode="voice"><i data-i="AudioLines" data-size="18"></i><span><strong>Voice activated</strong><small>Scroll only when you speak</small></span><b></b></button>
+<button data-mode="word"><i data-i="Mic" data-size="18"></i><span><strong>Word tracking</strong><small>Follow your words · English</small></span><b></b></button>
+</div>
+<div id="paceGroup" class="rangeGroup"><label for="pace">Reading speed <output id="wpm">150 wpm</output></label><input type="range" min="30" max="480" step="5" id="pace"></div>
+<div id="thresholdGroup" class="rangeGroup" hidden><label for="threshold">Mic threshold <output id="sensitivity"></output></label><input type="range" min="4" max="80" step="2" id="threshold"></div>
+<div id="microphoneHint" class="hint" hidden>Audio is processed on this device. Starting playback requests microphone access.</div>
+<hr>
+<div class="legend">Window</div>
+<div class="segments" id="layouts">
+<button data-layout="island"><i data-i="PanelsTopLeft"></i>Top bar</button>
+<button data-layout="float"><i data-i="Copy"></i>Floating</button>
+<button data-layout="full"><i data-i="Maximize"></i>Full screen</button>
+</div>
+<label class="screen"><i data-i="Monitor" data-size="16"></i><select id="display" aria-label="Reader display"></select></label>
+<hr>
+<div class="caption">Type &amp; color</div>
+<div class="typeRow"><select id="fontFamily" aria-label="Reader typeface"><option value="sans">Manrope</option><option value="serif">Serif</option><option value="mono">Monospace</option></select>
+<div class="stepper"><button class="iconbtn" id="smaller" aria-label="Decrease reader font"><i data-i="Minus" data-size="14"></i></button><output id="fontValue"></output><button class="iconbtn" id="larger" aria-label="Increase reader font"><i data-i="Plus" data-size="14"></i></button></div></div>
+<div id="swatches"></div>
+<div class="sample" id="sample"><span>Find your</span> <em id="activeColor">rhythm.</em></div>
+<label class="toggle"><span><i data-i="FlipHorizontal" data-size="16"></i>Mirror text</span><input class="switch" id="mirror" type="checkbox"></label>
+<details id="more"><summary>More settings</summary>
+<label class="toggle">Flip vertically<input id="vertical" class="switch" type="checkbox"></label>
+<label class="toggle">Keep awake while reading<input id="keep" class="switch" type="checkbox"></label>
+<label class="toggle">Request capture protection<input id="shield" class="switch" type="checkbox"></label>
+<div class="hint">Not all screen recorders respect capture protection.</div>
+<div class="rangeGroup"><label for="width">Width<output id="widthValue"></output></label><input type="range" id="width" min="380" max="1600" step="10"></div>
+<div class="rangeGroup"><label for="height">Height<output id="heightValue"></output></label><input type="range" id="height" min="165" max="900" step="5"></div>
+<div class="rangeGroup"><label for="opacity">Opacity<output id="opacityValue"></output></label><input type="range" id="opacity" min="35" max="100" step="1"></div>
+</details>
+</fieldset>
+</aside>
+</section>
+<section class="view tool" id="timer">
+<p class="intro">A clock for your next take. When the reader is open, the time appears with the script.</p>
+<div class="panel clockPanel"><div class="segments compact" id="timeModes"><button data-kind="timer">Countdown</button><button data-kind="focus">Focus cycles</button><button data-kind="stopwatch">Stopwatch</button></div>
+<div class="eyebrow" id="timePhase">Countdown</div><div id="timerDisplay">05:00</div>
+<div class="row center" id="timeOptions"><button class="secondary" data-mins="1">1 min</button><button class="secondary" data-mins="5">5 min</button><button class="secondary" data-mins="15">15 min</button>
+<label>Minutes <input type="number" min="1" max="180" id="minutes" value="5"></label></div>
+<div class="row center" id="cycleOptions" hidden>
+<label>Focus <input type="number" id="focusMinutes" min="1" max="180" value="25"></label>
+<label>Break <input type="number" id="breakMinutes" min="1" max="60" value="5"></label>
+<label>Rounds <input type="number" id="rounds" min="1" max="24" value="4"></label></div>
+<div class="row center"><button id="startTimer" class="primary">Start</button><button id="resetTimer" class="secondary">Reset</button></div></div>
+</section>
+<section class="view tool" id="notes">
+<p class="intro">Keep a local notebook, then turn an idea into a script page.</p>
+<div class="panel"><div class="row"><select id="noteList" aria-label="Notes"></select><button id="newNote" class="secondary">New note</button><button id="removeNote" class="iconbtn" aria-label="Remove note"><i data-i="Trash2"></i></button></div>
+<textarea id="note" class="area large" aria-label="Note text" maxlength="120000" placeholder="Write a note…"></textarea>
+<div class="row"><button id="noteToScript" class="primary"><i data-i="FilePlus"></i>Make script page</button><button id="saveNote" class="secondary">Export Markdown</button></div></div>
+</section>
+<section class="view tool" id="snippets">
+<p class="intro">Expand a shortcut in the script editor by typing it followed by a space. Your other apps are unaffected.</p>
+<form class="panel stack" id="snippetForm">
+<div class="row"><input id="snippetName" placeholder="Name" aria-label="Snippet name" maxlength="55" required><input id="trigger" placeholder=";shortcut" aria-label="Snippet shortcut" maxlength="40" required></div>
+<textarea class="area" id="snippetBody" maxlength="5000" placeholder="Text to insert…" required aria-label="Snippet contents"></textarea>
+<div class="row"><button class="primary" type="submit" id="addSnippet">Save snippet</button><button type="button" class="secondary" id="cancelEdit" hidden>Cancel</button><span class="hint">Variables: {{date}} · {{time}} · {{datetime}} · {{clipboard}}</span></div>
+</form><div class="results" id="snippetList"></div>
+</section>
+<section class="view tool" id="shelf">
+<p class="intro">Keep files close during a session. The shelf holds references until you quit, not copies.</p>
+<button class="drop" id="pickShelf"><i data-i="FolderOpen" data-size="30"></i><strong>Add files to shelf</strong><small>Import scripts or reveal a file in its folder</small></button><div class="results" id="files"></div>
+</section>
+<section class="view tool" id="clips">
+<p class="intro">Bring reference text into the studio. History is off by default and is never saved to disk.</p>
+<div class="panel stack"><label class="toggle"><span>Remember copied text for this session</span><input type="checkbox" id="history" class="switch"></label><div class="hint">While on, any copied text can be captured, including sensitive text. Turning it off clears history. Up to 20 items.</div>
+<div class="row"><button id="pasteClip" class="primary">Import clipboard once</button><button id="clearClips" class="secondary">Clear list</button><input id="searchClip" placeholder="Filter clips" aria-label="Search clipboard"></div></div>
+<div class="results" id="clipList"></div>
+</section>
+<section class="view tool" id="links">
+<p class="intro">Remove known tracking parameters without opening the link. The original remains unchanged until you copy.</p>
+<div class="panel stack"><label for="dirtyLink">Original link</label><input id="dirtyLink" type="url" placeholder="https://example.com/?utm_source=…" maxlength="8192">
+<label for="cleanLink">Clean link</label><textarea id="cleanLink" class="area" readonly placeholder="The cleaned URL will appear here"></textarea>
+<div id="linkReason" class="hint"></div><div class="row"><button id="copyLink" class="primary" disabled>Copy clean link</button><button id="insertLink" class="secondary" disabled>Insert into script</button></div></div>
+</section>
+<section class="view tool" id="monitor">
+<p class="intro">Live headroom for recording and presenting. Samples stay on this device.</p>
+<div class="statsgrid">
+<div class="panel"><div class="metric"><i data-i="Cpu"></i>CPU</div><strong id="cpu">—</strong><canvas id="cpuChart" width="600" height="125"></canvas><small id="cores"></small></div>
+<div class="panel"><div class="metric"><i data-i="MemoryStick"></i>Memory</div><strong id="mem">—</strong><canvas id="memChart" width="600" height="125"></canvas><small id="memLabel"></small></div>
+<div class="panel"><div class="metric"><i data-i="HardDrive"></i>Free disk space</div><strong id="disk">—</strong><small id="diskLabel"></small></div>
+<div class="panel"><div class="metric"><i data-i="Clock"></i>Uptime</div><strong id="up">—</strong><small>Since system start</small></div>
+</div></section>
+<section class="view tool" id="camera">
+<p class="intro">Rehearse with the prompt over your webcam. A recording contains only the camera and mic, not the script.</p>
+<div id="cameraPreview"><video id="video" playsinline muted autoplay></video><div id="cameraEmpty"><i data-i="Video" data-size="36"></i>Camera is off</div><span id="recordStatus" hidden></span></div>
+<div class="row" id="camActions"><button id="openCamera" class="secondary">Enable camera</button><button id="record" class="secondary" disabled>Record with mic</button><button id="saveMovie" class="secondary" disabled>Save WebM</button><button class="primary" id="readCamera">Start reader</button></div>
+<p class="hint">Recording stays in memory until saved. Maximum 200 MB per take. Stop and save before quitting.</p>
+</section>
+<section class="view tool" id="settings">
+<p class="intro">Cuebar <span id="version"></span> · local desktop edition</p>
+<div class="panel stack"><h2>Keyboard shortcuts</h2><div id="hotkeys"></div><div class="hint">Global shortcuts are registered only while a separate reader window is open. Another app may already own one.</div></div>
+<div class="panel stack"><h2>On this device</h2><p>Your script pages, notes, snippets and reader settings autosave in this app’s local profile. There’s no cloud sync. Clearing a list in the studio does not erase files you exported.</p>
+<div class="row"><button class="secondary" id="backup">Export workspace</button><button class="secondary" id="restore">Restore backup</button></div>
+</div>
+<div class="panel stack"><h2>Open source</h2><p>Independent desktop ports of Textream’s reader and selected Vorssaint utilities. Not an official build of either project. Licensed under GPL‑3.0‑or‑later. Local English recognition uses Vosk.</p><button class="secondary" id="licenses">Open license folder</button></div>
+</section>
+</div>
+</main>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="dialog"><div id="dialogContents"></div></dialog>
+<input hidden id="file" type="file" accept=".txt,.md,.textream,.pptx">
+<input hidden id="backupFile" type="file" accept=".json">
+<script type="module" src="app.mjs"></script>
+</body></html>

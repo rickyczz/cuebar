@@ -1,0 +1,25 @@
+{
+  "name": "cuebar-build",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Toolchain for the Cuebar desktop studio",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "prepareAssets": "node tools/prepare.mjs",
+    "start": "npm run prepareAssets && electron desktop",
+    "test": "node --test tests/*.test.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "pack": "npm run prepareAssets && node tools/package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "electron": "45.8.1",
+    "fflate": "0.8.4",
+    "lucide": "1.94.0",
+    "vosk-browser": "0.0.8"
+  }
+}

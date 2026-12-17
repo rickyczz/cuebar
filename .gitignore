@@ -1,0 +1,10 @@
+/node_modules/
+/dist/
+/.cache/
+/desktop/vendor/
+/desktop/NOTICE/
+/artifacts/
+.DS_Store
+Thumbs.db
+*.log
+

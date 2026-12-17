@@ -1,0 +1,9 @@
+{
+  "name": "cuebar",
+  "productName": "Cuebar",
+  "version": "0.1.0",
+  "main": "main.cjs",
+  "description": "Local teleprompter and presenter toolkit",
+  "license": "GPL-3.0-or-later",
+  "author": "Cuebar contributors"
+}
