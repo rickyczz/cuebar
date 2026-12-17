@@ -20,15 +20,13 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var flipped = false
 
     private let input = CuebarMicrophone()
-    private var matcher: PromptMatcher?
+    private var matcher: CuebarWordFollower?
     private var editor: NSPanel?
     private var reader: CuebarReadingPanel?
     private var saveWork: DispatchWorkItem?
     private var appQuit: NSObjectProtocol?
     private var clock: Timer?
     private var generation = UUID()
-    private var lastSpeechRoll: TimeInterval = 0
-    private var recoveringSpeech = false
     private var hasOpened = false
     private var mayWrite = true
     private var testOnly = false
@@ -161,6 +159,7 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
         save()
         let first = fromCursor ? prepared.index(atUTF16: cursor) : 0
         script = prepared
+        matcher = document.mode == .word ? CuebarWordFollower(script: prepared, start: first) : nil
         timeline = CuebarTimeline(words: prepared.spoken.count, mode: document.mode, rate: document.rate, start: first)
         activeFont = document.textSize
         flipped = document.mirror
@@ -175,7 +174,7 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
         let selectedMode = document.mode
         Task { [weak self] in
             do {
-                try await CuebarMicrophone.authorize(selectedMode)
+                if let self { try await self.input.prepare(selectedMode) }
                 guard let self, self.generation == token, self.reader != nil else { return }
                 self.timeline?.ready(at: self.now, countIn: countIn)
                 if self.timeline?.phase == .running { self.startInput() }
@@ -252,11 +251,10 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
 
     func finishReading(reopen: Bool = true) {
         generation = UUID()
-        input.stop()
+        input.closeSession()
         clock?.invalidate()
         clock = nil
         matcher = nil
-        recoveringSpeech = false
         if let panel = reader {
             if !document.topBar { savedFrame = panel.frame }
             reader = nil
@@ -289,41 +287,25 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
         self.timeline = next
         if next.phase == .running && timeline.phase != .running { startInput() }
         if next.phase == .complete { input.stop() }
-        // Keep long takes alive even when the system finalizes the recognition request.
-        if next.mode == .word && next.phase == .running && now - lastSpeechRoll > 50 { startInput() }
     }
 
     private func startInput() {
         guard let timeline, let script, timeline.phase.isRunning else { return }
         guard timeline.mode != .classic else { return }
-        let start = script.spoken[timeline.current].characterRange.lowerBound
-        matcher = PromptMatcher(source: script.source, startingAt: start)
-        let hints = script.spoken.dropFirst(timeline.current).prefix(90)
-            .map { $0.text }.filter { $0.count >= 5 }
+        matcher?.seek(timeline.current)
         do {
-            try input.start(mode: timeline.mode, hints: hints, transcript: { [weak self] text, final in
-                guard let self, let script = self.script, self.timeline?.phase.isRunning == true else { return }
-                if !text.isEmpty, let offset = self.matcher?.match(transcript: text) {
-                    self.timeline?.follow(to: script.index(afterSpeech: offset))
-                }
-                if self.timeline?.phase == .complete {
-                    self.input.stop()
-                } else if final && !self.recoveringSpeech {
-                    self.recoveringSpeech = true
-                    let token = self.generation
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                        guard let self, self.generation == token, self.recoveringSpeech else { return }
-                        self.recoveringSpeech = false
-                        self.startInput()
-                    }
-                }
+            try input.start(mode: timeline.mode, hints: { [weak self] in
+                guard let position = self?.timeline?.current else { return [] }
+                return CuebarWordFollower.hints(in: script, start: position)
+            }, transcript: { [weak self] text, final in
+                guard let self, self.timeline?.phase.isRunning == true else { return }
+                if let next = self.matcher?.read(text, final: final) { self.timeline?.follow(to: next) }
+                if self.timeline?.phase == .complete { self.input.stop() }
             }, failure: { [weak self] text in
                 self?.finishReading(reopen: true)
                 self?.message = "Could not follow speech: " + text
             })
-            recoveringSpeech = false
-            lastSpeechRoll = now
-        } catch {
+            } catch {
             finishReading(reopen: true)
             message = error.localizedDescription
         }
@@ -373,7 +355,7 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(document).write(to: url, options: .atomic)
         } catch {
-            message = "Cuebar could not save this script. Export it before closing."
+            message = "Exavier could not save this script. Export it before closing."
         }
     }
 
@@ -382,28 +364,64 @@ final class CuebarPromptService: NSObject, ObservableObject, NSWindowDelegate {
     static func runSmokeAndExit() -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        guard Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String == "Exavier",
+              AppInfo.name == "Exavier" else {
+            print("Exavier app display name did not reach the bundle or menu identity")
+            exit(1)
+        }
         let service = shared
         service.testOnly = true
         service.showEditor()
-        service.document = CuebarDocument(pages: ["[Look at the camera]\n\nThis is my first test. Here is the next line."],
-                                          rate: 205, countIn: 0)
-        service.start(fromCursor: false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
-            guard service.timeline?.phase == .running, (service.timeline?.current ?? 0) > 0,
-                  let panel = service.reader, panel.isVisible, panel.contentViewController != nil else {
-                print("Cuebar prompt failed to open or advance")
-                exit(1)
+        let sample = "[Look at the camera]\n\nThe next line stays where you expect it. Read this sentence aloud."
+        service.document = CuebarDocument(pages: [sample], rate: 160, countIn: 3)
+        guard let editor = service.editor, editor.isVisible else { exit(2) }
+        editor.appearance = NSAppearance(named: .aqua)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            snapshot(editor, "editor-light")
+            service.cursor = (sample as NSString).range(of: "next line").location
+            service.start(fromCursor: true)
+            guard let panel = service.reader, panel.isVisible else { exit(3) }
+            panel.appearance = NSAppearance(named: .darkAqua)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                guard service.timeline?.current == 1,
+                      case .counting = service.timeline?.phase else {
+                    print("Cuebar cursor and count-in failed")
+                    exit(4)
+                }
+                snapshot(panel, "count-in-dark")
+                service.toggle()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                    guard service.timeline?.phase == .running, (service.timeline?.current ?? 0) > 1,
+                          panel.contentViewController != nil else {
+                        print("Cuebar prompt failed to advance")
+                        exit(5)
+                    }
+                    service.toggle()
+                    service.seek(3)
+                    guard service.timeline?.phase == .paused, service.timeline?.current == 3 else { exit(6) }
+                    snapshot(panel, "reader-dark")
+                    service.finishReading()
+                    guard service.editor?.isVisible == true, service.reader == nil else { exit(7) }
+                    print("Exavier macOS editor, count-in, cursor, reader, pause, seek and finish passed")
+                    exit(0)
+                }
             }
-            service.toggle()
-            service.seek(1)
-            guard service.timeline?.phase == .paused, service.timeline?.current == 1 else { exit(2) }
-            service.finishReading()
-            guard service.editor?.isVisible == true, service.reader == nil else { exit(3) }
-            print("Cuebar macOS editor, reader, clock, pause, seek and finish passed")
-            exit(0)
         }
         app.run()
-        exit(4)
+        exit(8)
+    }
+
+    private static func snapshot(_ window: NSWindow, _ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["CUEBAR_SMOKE_SCREENSHOTS"],
+              let view = window.contentView, !view.bounds.isEmpty else { return }
+        view.layoutSubtreeIfNeeded()
+        view.displayIfNeeded()
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else { return }
+        let url = URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent(name + ".png")
+        do { try png.write(to: url, options: .atomic) }
+        catch { print("Screenshot not saved: " + name) }
     }
     #endif
 }

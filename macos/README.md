@@ -1,6 +1,6 @@
-# Cuebar native teleprompter
+# Exavier native teleprompter
 
-This is the macOS development track. It adds the teleprompter to the existing
+This is the macOS development track, named **Exavier**. The GitHub repository stays cuebar. It adds the teleprompter to the existing
 Vorssaint SwiftUI utility panel, not to a new Electron shell. The Windows and
 macOS downloads on the public **v0.1.0** releases page are the earlier Electron
 preview, not this native build. AppKit, SwiftUI menu panels and the host's
@@ -21,9 +21,12 @@ No toolbar, settings screen, sidebar, or existing utility was replaced.
 - **Classic** uses the chosen pace and never opens a microphone.
   **Voice activated** advances only while the device detects sound, with a
   short hold for pauses. It can't distinguish your voice from background noise.
-  **Word tracking** follows the script using Apple's on-device Speech API for
-  the system language. If that local recognizer is unavailable, use Classic or
-  Voice activated; there is no network recognition fallback.
+  **Word tracking** uses the Whisper Base English model, not Apple Speech or
+  the Vosk model from the old preview. It works offline from the weights in
+  the app bundle; there is no cloud mode. The reader adds short, nearby name
+  hints, ignores isolated out-of-place words and doesn't jump backward when an
+  interim result changes. Word tracking is English-only in this development
+  version. Classic and Voice activated remain alternatives for other languages.
 - **Start Reading** begins at the start of the selected page. **From Cursor**
   starts with the current or next spoken word. The settings menu controls the
   optional 3- or 5-second lead-in, text size, mirroring, and near-camera or
@@ -41,7 +44,7 @@ or network behavior.
 
 ## Verify and build the development check
 
-Use Swift 6.4, Python 3.12 or later, and Xcode on macOS for the last command.
+Use Swift 6.4, Python 3.12 or later, CMake 3.20 or later, and Xcode on macOS for the last command.
 The local Swift package is independently testable without AppKit.
 
 ```sh
@@ -57,8 +60,28 @@ output directory for each preparation. The validation bundle is ad-hoc signed
 and is **not** an installer, a distribution build, an Apple notarization, or
 evidence that device permissions have been exercised. It runs a test entry
 point compiled specifically for native window checks and doesn't start the
-host's background utilities. This test bundle does not install the host's
+host's background utilities. The harness checks the isolated native reader
+and then the full host, and captures sample-only AppKit frames. Use
+`--focused` or `--full` to run only one route. This test bundle does not install the host's
 privileged helper, Finder extension, or updater.
+
+## Offline speech model
+
+The build checks out [whisper.cpp v1.9.2](https://github.com/ggml-org/whisper.cpp/tree/306c88f4d1286aec1bf96e544632897886af5501)
+and SHA-256-verifies the [57 MiB quantized Base English weights](https://huggingface.co/ggerganov/whisper.cpp/blob/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-base.en-q5_1.bin).
+No weights are stored in Git. Upstream [Whisper](https://github.com/openai/whisper)
+code and weights are MIT-licensed; both notices are retained. The worker runs on
+the CPU, warms once per read session, skips quiet input, and doesn't save raw
+microphone data. Speech is gathered into briefly overlapping, bounded windows;
+the minimum initial buffer is about 1.4 seconds, plus inference.
+
+On a Linux Xeon cloud CPU using three threads, the exact worker made no word
+errors on the upstream 22-word JFK recording or a separate 12-word synthetic
+presenter clip, including a copy with added pink noise. The 4.24-second clips
+decoded in 0.60–0.71 seconds after load; the 11-second sample decoded in 3.51
+seconds. These are fixture results, not estimates for your Mac or a claim
+about real microphones or all speakers. The Mac job also checks the exact worker
+against the JFK fixture. Re-run the fixture test with `benchmark_whisper.py`.
 
 ## Stop/go checks before replacing the old preview
 
@@ -77,7 +100,7 @@ privileged helper, Finder extension, or updater.
 - Reopen script files including Japanese, emoji and RTL text; test wrapping at
   the minimum window size and verify Textream files round-trip.
 - Review the upstream artwork, names, updater and helper identities before
-  distribution. Finish release packaging under Cuebar's own identity and sign
+  distribution. Finish release packaging under Exavier’s own identity and sign
   and notarize it separately. Do not represent it as an official upstream build.
 
 ## Sources and notices

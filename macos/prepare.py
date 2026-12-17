@@ -5,6 +5,7 @@ import argparse
 import io
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tarfile
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 HOST_REPO = "https://github.com/vorssaint/vorssaint-utils.git"
 HOST_COMMIT = "72f0b57494a87af5ddb699ee44ff2af1a16697eb"
 BUNDLE_ID = "io.github.rickyczz.cuebar.native"
+DISPLAY_NAME = "Exavier"
 
 
 def run(*args, **kwargs):
@@ -105,32 +107,56 @@ if CommandLine.arguments.contains("--cuebar-prompt-smoke") {
         if new != text:
             path.write_text(new)
     info = sources / "Core/AppInfo.swift"
-    write_exact(info, '    static let name = "Vorssaint"', '    static let name = "Cuebar"')
+    write_exact(info, '    static let name = "Vorssaint"', f'    static let name = "{DISPLAY_NAME}"')
+    core = sources / "Core"
+    translations = [*core.glob("*Strings.swift"), *core.glob("Localizations/*.swift"), core / "Localization.swift"]
+    for path in translations:
+        text = path.read_text()
+        # Only replace the product name in UI strings. Preserve copyright,
+        # official source URLs, import format markers and any backup references.
+        def display(match):
+            literal = match.group()
+            if any(word in literal for word in ("https://", "http://", "Vorssaint 3.", "Vorssaint.app", "©", "/Library/")):
+                return literal
+            return re.sub(r"(?<![A-Za-z0-9_])Vorssaint(?![A-Za-z0-9_])", DISPLAY_NAME, literal)
+        updated = "\n".join(line if line.lstrip().startswith("//") else re.sub(r'"[^"\\]*(?:\\.[^"\\]*)*"', display, line)
+                            for line in text.split("\n"))
+        if updated != text:
+            path.write_text(updated)
     write_exact(info, '    static let websiteURL = URL(string: "https://vorssaint.com")!',
                 '    static let websiteURL = URL(string: "https://github.com/rickyczz/cuebar")!')
     write_exact(info, '    static let repositoryURL = URL(string: "https://github.com/vorssaint/vorssaint-utils")!',
                 '    static let repositoryURL = URL(string: "https://github.com/rickyczz/cuebar")!')
-    # This dev bundle does not use its upstream's updater or create a release feed.
-    write_exact(info, '        (Bundle.main.bundleIdentifier ?? "").hasSuffix(".dev")', '        return true')
-    write_exact(sources / "Services/Update/UpdateService.swift", '    private let repository = "vorssaint/vorssaint-utils"',
-                '    private let repository = "rickyczz/cuebar"')
+    # Disable the updater without turning on development-only host UI.
+    updater = sources / "Services/Update/UpdateService.swift"
+    write_exact(updater, '    private let repository = "vorssaint/vorssaint-utils"',
+                '    private let repository = "rickyczz/cuebar"\n    private let nativeUpdateEnabled = false')
+    for opening in ('func startAutomaticChecks() {', 'private func configureAutomaticChecks() {',
+                    'func checkIfStale(maxAge: TimeInterval = 15 * 60) {', 'func downloadAndInstall() {'):
+        write_exact(updater, '    ' + opening, '    ' + opening + '\n        guard nativeUpdateEnabled else { return }')
+    write_exact(updater, '    func check(manual: Bool) {',
+                '    func check(manual: Bool) {\n'
+                '        guard nativeUpdateEnabled else {\n'
+                '            if manual { state = .failed("Updates are unavailable in the native validation build.") }\n'
+                '            return\n'
+                '        }')
     write_exact(sources / "App/AppDelegate.swift", '        if BundleMigration.run() { return }\n',
                 '        // Cuebar must never move, replace, or retire an upstream bundle.\n')
     write_exact(target / "Package.swift", '\n    name: "Vorssaint",', '\n    name: "CuebarNative",')
     write_exact(target / "Package.swift", '            name: "Vorssaint",', '            name: "CuebarNative",')
     metadata = target / "Resources/Info.plist"
-    info = plistlib.loads(metadata.read_bytes().replace(b"Vorssaint", b"Cuebar")
+    info = plistlib.loads(metadata.read_bytes().replace(b"Vorssaint", DISPLAY_NAME.encode())
                           .replace(b"com.vorssaint.utils", BUNDLE_ID.encode()))
     info["CFBundleIdentifier"] = BUNDLE_ID
     info["CFBundleExecutable"] = "CuebarNative"
     info["CFBundleShortVersionString"] = "0.2.0"
     info["CFBundleVersion"] = "1"
-    info["CFBundleName"] = "Cuebar"
-    info["CFBundleDisplayName"] = "Cuebar"
-    info["NSMicrophoneUsageDescription"] = ("Cuebar uses the microphone when you start voice-activated reading, "
+    info["CFBundleName"] = DISPLAY_NAME
+    info["CFBundleDisplayName"] = DISPLAY_NAME
+    info["NSHumanReadableCopyright"] = "© 2026 Vorssaint and Exavier contributors"
+    info["NSMicrophoneUsageDescription"] = (f"{DISPLAY_NAME} uses the microphone when you start voice-activated reading, "
                                             "word tracking, or an audio or video feature you choose.")
-    info["NSSpeechRecognitionUsageDescription"] = ("Word tracking uses on-device speech recognition to follow "
-                                                    "your script. The teleprompter does not save or upload audio.")
+    info.pop("NSSpeechRecognitionUsageDescription", None)
     # The validation bundle doesn't install an extension or register its URL.
     info.pop("CFBundleURLTypes", None)
     info.pop("UTExportedTypeDeclarations", None)
@@ -165,7 +191,22 @@ def main():
             run("git", "-C", temp, "fetch", "-q", "--depth", "1", HOST_REPO, HOST_COMMIT)
             output.mkdir(parents=True)
             archive(Path(temp), output)
+    ui_root = output / "Sources" / "Vorssaint" / "UI"
+    shell_baseline = {path.relative_to(ui_root): path.read_bytes()
+                      for path in ui_root.rglob("*.swift")}
     apply(output)
+    # Guard against the native patch silently changing an unrelated view.
+    allowed_visual_delta = Path("MenuPanel/MenuPanelView.swift")
+    unchanged_surfaces = 0
+    for name, original in shell_baseline.items():
+        updated = (ui_root / name).read_bytes()
+        if name == allowed_visual_delta:
+            assert updated.count(b"case .cuebarTeleprompter:") == 3
+        elif updated == original.replace(b"com.vorssaint.utils", BUNDLE_ID.encode()):
+            unchanged_surfaces += 1
+        else:
+            raise ValueError(f"Unexpected native shell change: {name}")
+    print(f"Preserved {unchanged_surfaces}/{len(shell_baseline)} original UI files (ignoring bundle-identifier rebranding).")
     print("Native validation source staged at", output)
 
 

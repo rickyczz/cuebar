@@ -12,3 +12,4 @@ Thumbs.db
 /macos/.build/
 /macos/.swiftpm/
 /macos/.stage/
+/macos/__pycache__/

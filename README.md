@@ -1,6 +1,6 @@
-# Cuebar
+# Exavier
 
-> **Native macOS development branch.** The [native teleprompter notes](macos/README.md) cover the original Vorssaint shell, testing, and what is still pending. The downloads below refer to the earlier Electron preview.
+> **Native macOS development branch.** Exavier is the new native app name. The [native teleprompter notes](macos/README.md) cover the original Vorssaint shell, testing, and what is still pending. The downloads below refer to the earlier Electron preview.
 
 A teleprompter and a set of presenter tools that share one desktop app. Write a script, start a timer, float the words above your camera, and save a rehearsal without burning the prompt into the video. Your script and speech stay on your computer.
 
@@ -66,4 +66,3 @@ See [verification and release checks](docs/RELEASE.md). This release does not in
 ## Sources and license
 
 A new cross-platform Electron interface and device layer combine code ported from [Textream](https://github.com/f/textream) (MIT) and [Vorssaint Utils](https://github.com/vorssaint/vorssaint-utils) (GPL-3.0-or-later). These are independent desktop builds, not official builds of either project. See [notices, changes and pinned upstream revisions](licenses/NOTICES.md). The combined program is distributed under [GPL-3.0-or-later](LICENSE), without warranty. Original notices and third-party licenses are retained.
-

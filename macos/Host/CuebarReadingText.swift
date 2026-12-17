@@ -105,11 +105,13 @@ struct CuebarReadingText: NSViewRepresentable {
             }
             if previous != value.index {
                 if let previous, value.script.displayRanges.indices.contains(previous) {
-                    storage.addAttribute(.foregroundColor, value: NSColor.labelColor,
-                                         range: value.script.displayRanges[previous])
+                    let range = value.script.displayRanges[previous]
+                    storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
+                    storage.removeAttribute(.underlineStyle, range: range)
                 }
-                storage.addAttribute(.foregroundColor, value: NSColor.controlAccentColor,
-                                     range: value.script.displayRanges[value.index])
+                let range = value.script.displayRanges[value.index]
+                storage.addAttributes([.foregroundColor: NSColor.controlAccentColor,
+                                       .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
                 previous = value.index
             }
             layout.ensureLayout(for: container)

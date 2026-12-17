@@ -30,7 +30,7 @@ struct CuebarPromptEditor: View {
         .confirmationDialog("Remove this script page?", isPresented: $askingToRemove) {
             Button("Remove Page", role: .destructive) { service.removePage() }
         } message: {
-            Text("This only removes the page from Cuebar. Exported scripts are unchanged.")
+            Text("This only removes the page from Exavier. Exported scripts are unchanged.")
         }
     }
 
@@ -91,7 +91,7 @@ struct CuebarPromptEditor: View {
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         .fixedSize()
                 } else {
-                    Text("On-device speech").font(.caption).foregroundStyle(.secondary)
+                    Text("Whisper Base · English").font(.caption).foregroundStyle(.secondary)
                 }
 
                 Spacer(minLength: 3)
