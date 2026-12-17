@@ -1,0 +1,90 @@
+# Cuebar native teleprompter
+
+This is the macOS development track. It adds the teleprompter to the existing
+Vorssaint SwiftUI utility panel, not to a new Electron shell. The Windows and
+macOS downloads on the public **v0.1.0** releases page are the earlier Electron
+preview, not this native build. AppKit, SwiftUI menu panels and the host's
+macOS services do not run on Windows.
+
+## Where to find it
+
+In the native host, open the menu-bar panel, choose **Utilities**, then
+**Teleprompter**. It uses the same reorderable, hideable utility row as the
+existing tools. Or search **Teleprompter** in the host's Command Bar.
+No toolbar, settings screen, sidebar, or existing utility was replaced.
+
+- Paste or type a script. Use **… → Import Script** for UTF-8 Markdown/text or
+  a multi-page Textream file. Import appends pages unless the document is empty.
+  **Export Textream File** saves the whole document as the upstream page array.
+- Put stage directions in `[brackets]`. They stay visible and do not take a
+  spoken word. Hard line breaks are preserved.
+- **Classic** uses the chosen pace and never opens a microphone.
+  **Voice activated** advances only while the device detects sound, with a
+  short hold for pauses. It can't distinguish your voice from background noise.
+  **Word tracking** follows the script using Apple's on-device Speech API for
+  the system language. If that local recognizer is unavailable, use Classic or
+  Voice activated; there is no network recognition fallback.
+- **Start Reading** begins at the start of the selected page. **From Cursor**
+  starts with the current or next spoken word. The settings menu controls the
+  optional 3- or 5-second lead-in, text size, mirroring, and near-camera or
+  floating placement.
+- In the reader, use **Space** to start now or pause, **Left/Right** for
+  sentences, **Shift + Left/Right** for words, **Home** to rewind, and **Esc** to
+  return to the editor. The reader can stay visible behind another app's keyboard
+  focus; these are local shortcuts, not a new global keyboard hook.
+
+The teleprompter saves script pages and its preferences locally, unencrypted.
+It doesn't store a transcript or copy of the audio, send speech to a service,
+or run a remote director server. It turns its microphone off when paused,
+finished, or closed. This does not change the host utilities' own permissions
+or network behavior.
+
+## Verify and build the development check
+
+Use Swift 6.4, Python 3.12 or later, and Xcode on macOS for the last command.
+The local Swift package is independently testable without AppKit.
+
+```sh
+swift test --package-path macos
+python3 macos/prepare.py --output macos/.stage/validation
+python3 macos/smoke.py macos/.stage/validation
+```
+
+`prepare.py` fetches a pinned Git object and archives selected paths; it
+doesn't execute a setup script from the other project. Give it `--host` with an
+existing compatible Git repository for an offline preparation. Use a new
+output directory for each preparation. The validation bundle is ad-hoc signed
+and is **not** an installer, a distribution build, an Apple notarization, or
+evidence that device permissions have been exercised. It runs a test entry
+point compiled specifically for native window checks and doesn't start the
+host's background utilities. This test bundle does not install the host's
+privileged helper, Finder extension, or updater.
+
+## Stop/go checks before replacing the old preview
+
+- Compare the same host revision and development build in light and dark mode:
+  original menu panel arrangement, spacing and typography; reorder/hide/reset
+  with the one new row; no movement in Settings or other utility panels.
+- Open the editor from the menu and Command Bar. Try a dropped display and
+  a secondary display, both a notch and no notch, and a fullscreen meeting.
+  Verify the overlay doesn't make macOS switch spaces when unnecessary.
+- With VoiceOver and the keyboard, verify focus order, labels, visible focus,
+  Esc and permission-denial recovery. Verify no animation sweeps on seeks when
+  Reduce Motion is on.
+- With a physical microphone, check clear speech, background noise, accented
+  speech, silence, device disconnect, and grant/deny/revoke on a signed build.
+  Check that the microphone indicator goes out on pause, end and quit.
+- Reopen script files including Japanese, emoji and RTL text; test wrapping at
+  the minimum window size and verify Textream files round-trip.
+- Review the upstream artwork, names, updater and helper identities before
+  distribution. Finish release packaging under Cuebar's own identity and sign
+  and notarize it separately. Do not represent it as an official upstream build.
+
+## Sources and notices
+
+Pinned [Vorssaint host](https://github.com/vorssaint/vorssaint-utils/tree/72f0b57494a87af5ddb699ee44ff2af1a16697eb)
+(GPL-3.0-or-later) and [Textream](https://github.com/f/textream/tree/46d4c9fd2042a0e0a4c6d5e51cd0b05d7ae34b1a)
+(MIT). The Textream MIT notice is retained in
+[`licenses/Textream-MIT.txt`](../licenses/Textream-MIT.txt). The native
+branch uses the existing Cuebar icon and separate bundle identity; pinned
+upstream identities are not reused for publication. See [GPL](../LICENSE).

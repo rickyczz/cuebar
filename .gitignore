@@ -8,3 +8,7 @@
 Thumbs.db
 *.log
 
+
+/macos/.build/
+/macos/.swiftpm/
+/macos/.stage/

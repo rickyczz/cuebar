@@ -1,5 +1,7 @@
 # Cuebar
 
+> **Native macOS development branch.** The [native teleprompter notes](macos/README.md) cover the original Vorssaint shell, testing, and what is still pending. The downloads below refer to the earlier Electron preview.
+
 A teleprompter and a set of presenter tools that share one desktop app. Write a script, start a timer, float the words above your camera, and save a rehearsal without burning the prompt into the video. Your script and speech stay on your computer.
 
 **[Download the 0.1.0 public preview](https://github.com/rickyczz/cuebar/releases/tag/v0.1.0)** · [Feature comparison](docs/FEATURES.md) · [Build from source](#build-from-source) · [Licensing](licenses/NOTICES.md)
