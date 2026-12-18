@@ -2,6 +2,26 @@
 import AppKit
 import SwiftUI
 
+/// Only the teleprompter uses these neutral colors. The host and its
+/// Dynamic Island keep the original tint and backdrop.
+enum CuebarPromptPalette {
+    static let inkColor = adaptive(light: 0, dark: 1)
+    static let paperColor = adaptive(light: 1, dark: 0)
+    static let mutedInkColor = adaptive(light: 0.30, dark: 0.70)
+    static let selectionColor = adaptive(light: 0.84, dark: 0.26)
+
+    static var ink: Color { Color(nsColor: inkColor) }
+    static var paper: Color { Color(nsColor: paperColor) }
+    static var mutedInk: Color { Color(nsColor: mutedInkColor) }
+
+    private static func adaptive(light: CGFloat, dark: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let level = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: level, green: level, blue: level, alpha: 1)
+        }
+    }
+}
+
 struct CuebarPromptEditor: View {
     @ObservedObject var service: CuebarPromptService
     @State private var askingToRemove = false
@@ -18,7 +38,11 @@ struct CuebarPromptEditor: View {
             Divider().opacity(0.55)
             controls
         }
-        .background { HUDBackdrop(cornerRadius: 14) }
+        .foregroundStyle(CuebarPromptPalette.ink)
+        .tint(CuebarPromptPalette.ink)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CuebarPromptPalette.paper)
+        }
         .frame(minWidth: 450, minHeight: 310)
         .alert("Teleprompter", isPresented: Binding(get: { service.message != nil }, set: {
             if !$0 { service.message = nil }
@@ -88,10 +112,10 @@ struct CuebarPromptEditor: View {
                         .accessibilityValue("\(Int(service.document.rate))")
                         .frame(minWidth: 58, maxWidth: 100)
                     Text("\(Int(service.document.rate)) wpm")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.caption.monospacedDigit()).foregroundStyle(CuebarPromptPalette.mutedInk)
                         .fixedSize()
                 } else {
-                    Text("Whisper Base · English").font(.caption).foregroundStyle(.secondary)
+                    Text("Whisper Base · English").font(.caption).foregroundStyle(CuebarPromptPalette.mutedInk)
                 }
 
                 Spacer(minLength: 3)
@@ -100,12 +124,16 @@ struct CuebarPromptEditor: View {
 
             HStack(spacing: 8) {
                 Text("Use [brackets] for cues")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(CuebarPromptPalette.mutedInk)
                     .lineLimit(1)
                 Spacer()
                 Button("From Cursor") { service.start(fromCursor: true) }
                     .help("Start at or just after the editor cursor")
-                Button("Start Reading") { service.start(fromCursor: false) }
+                Button {
+                    service.start(fromCursor: false)
+                } label: {
+                    Text("Start Reading").foregroundStyle(CuebarPromptPalette.paper)
+                }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: [.command])
             }
@@ -163,6 +191,12 @@ private struct CuebarScriptEditor: NSViewRepresentable {
             editor.textContainerInset = NSSize(width: 7, height: 9)
             editor.drawsBackground = false
             editor.isRichText = false
+            editor.textColor = CuebarPromptPalette.inkColor
+            editor.insertionPointColor = CuebarPromptPalette.inkColor
+            editor.selectedTextAttributes = [
+                .backgroundColor: CuebarPromptPalette.selectionColor,
+                .foregroundColor: CuebarPromptPalette.inkColor
+            ]
             editor.allowsUndo = true
             editor.isAutomaticQuoteSubstitutionEnabled = false
             editor.isAutomaticDashSubstitutionEnabled = false
@@ -229,7 +263,7 @@ struct CuebarReadingView: View {
                 button("xmark", "End reading", action: { service.finishReading() })
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(CuebarPromptPalette.mutedInk)
             .padding(.horizontal, 12)
             .frame(height: 31)
             Divider().opacity(0.5)
@@ -245,7 +279,7 @@ struct CuebarReadingView: View {
                 if let timeline = service.timeline, case .counting(let remaining) = timeline.phase {
                     VStack(spacing: 2) {
                         Text("\(remaining)").font(.system(size: 44, weight: .medium).monospacedDigit())
-                        Text("Ready when you are").font(.caption).foregroundStyle(.secondary)
+                        Text("Ready when you are").font(.caption).foregroundStyle(CuebarPromptPalette.mutedInk)
                     }
                     .accessibilityElement(children: .combine)
                     .allowsHitTesting(false)
@@ -256,7 +290,7 @@ struct CuebarReadingView: View {
 
             Divider().opacity(0.5)
             HStack(spacing: 13) {
-                Text(progress).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                Text(progress).font(.caption2.monospacedDigit()).foregroundStyle(CuebarPromptPalette.mutedInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 button("backward.end", "Previous sentence", action: { service.move(-1, byWord: false) })
                 button(service.timeline?.phase.isRunning == true ? "pause.fill" : "play.fill",
@@ -270,9 +304,13 @@ struct CuebarReadingView: View {
             .padding(.horizontal, 12)
             .frame(height: 35)
         }
-        .background { HUDBackdrop(cornerRadius: 14) }
+        .foregroundStyle(CuebarPromptPalette.ink)
+        .tint(CuebarPromptPalette.ink)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CuebarPromptPalette.paper)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.13), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(CuebarPromptPalette.ink.opacity(0.13), lineWidth: 1))
         .accessibilityIdentifier("CuebarReadingView")
     }
 

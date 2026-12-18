@@ -73,11 +73,11 @@ struct CuebarReadingText: NSViewRepresentable {
                 paragraph.alignment = rtl ? .right : .left
                 let body = NSMutableAttributedString(string: next.script.source.text, attributes: [
                     .font: NSFont.systemFont(ofSize: CGFloat(next.fontSize), weight: .medium),
-                    .foregroundColor: NSColor.labelColor,
+                    .foregroundColor: CuebarPromptPalette.inkColor,
                     .paragraphStyle: paragraph
                 ])
                 for cue in next.script.cueRanges {
-                    body.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: cue)
+                    body.addAttribute(.foregroundColor, value: CuebarPromptPalette.mutedInkColor, range: cue)
                     body.addAttribute(.font, value: NSFont.systemFont(ofSize: CGFloat(next.fontSize * 0.82)), range: cue)
                 }
                 text.textStorage?.setAttributedString(body)
@@ -106,12 +106,20 @@ struct CuebarReadingText: NSViewRepresentable {
             if previous != value.index {
                 if let previous, value.script.displayRanges.indices.contains(previous) {
                     let range = value.script.displayRanges[previous]
-                    storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
+                    storage.addAttribute(.foregroundColor, value: CuebarPromptPalette.inkColor, range: range)
+                    storage.removeAttribute(.backgroundColor, range: range)
+                    storage.removeAttribute(.underlineColor, range: range)
                     storage.removeAttribute(.underlineStyle, range: range)
                 }
                 let range = value.script.displayRanges[value.index]
-                storage.addAttributes([.foregroundColor: NSColor.controlAccentColor,
-                                       .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+                // Inversion and an underline distinguish the word without any hue
+                // or font-weight change that could shift the text's wrapping.
+                storage.addAttributes([
+                    .foregroundColor: CuebarPromptPalette.paperColor,
+                    .backgroundColor: CuebarPromptPalette.inkColor,
+                    .underlineColor: CuebarPromptPalette.paperColor,
+                    .underlineStyle: NSUnderlineStyle.single.rawValue
+                ], range: range)
                 previous = value.index
             }
             layout.ensureLayout(for: container)
