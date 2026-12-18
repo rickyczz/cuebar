@@ -1,12 +1,36 @@
 # Exavier
 
-> **Native macOS development branch.** Exavier is the new native app name. The [native teleprompter notes](macos/README.md) cover the original Vorssaint shell, testing, and what is still pending. The downloads below refer to the earlier Electron preview.
+**The actual Vorssaint macOS interface and Dynamic Island, with one new feature: a black-and-white teleprompter.** Exavier uses the pinned Vorssaint SwiftUI host, not a recreation. The original Dynamic Island views, behavior and settings code are unchanged. Exavier has its own name and app identity; it does not use Vorssaint’s updater or replace its installation.
+
+> **Development source, not a download.** There’s no new Exavier installer. The old Cuebar v0.1.0 Windows and Mac downloads are a different app, described at the bottom.
+
+## Open the teleprompter
+
+1. In the native app, open the menu-bar panel and choose **Utilities → Teleprompter**. You can also open the Command Bar and search for **Teleprompter**.
+2. Paste a script and choose **Start Reading** or **From Cursor**. The reader can sit near the camera or float in a separate window. Both the editor and reader use black, white and neutral grays. The current word inverts and is underlined, so it stands out without a color accent.
+3. Pick **Classic** for timed scrolling, **Voice activated** for sound-triggered scrolling, or **Word tracking** for offline English recognition with Whisper. The teleprompter does not send microphone audio to a service.
+
+[See the monochrome changes](https://github.com/rickyczz/cuebar/commit/efb14d71153e1b8e987c23a2317bb19c97db7c4a) · [Native build steps and controls](macos/README.md#verify-and-build-the-development-check) · [Credits and license](#sources-and-license)
+
+## Tested and still pending
+
+- **Monochrome branch:** 18 Linux Swift core tests passed. A staged source comparison confirmed the only app files changed are the two teleprompter views. The updated macOS UI still needs visual testing.
+- **Earlier native baseline:** [Intel Mac checks passed](https://github.com/rickyczz/cuebar/actions/runs/50007652842/job/154151796786), including opening the editor and reader and decoding a prerecorded Whisper sample. [The Apple silicon job](https://github.com/rickyczz/cuebar/actions/runs/50132333556/job/154582735756) never started because GitHub didn’t assign a runner. No Apple silicon or live microphone result yet.
+
+## Sources and license
+
+The native app keeps the original [Vorssaint Utils](https://github.com/vorssaint/vorssaint-utils) host (GPL-3.0-or-later) and adds a teleprompter based on [Textream](https://github.com/f/textream) (MIT). It is an independent development build, not an official upstream app. See [native sources and notices](macos/README.md#sources-and-notices), [project notices](licenses/NOTICES.md), and the [GPL-3.0-or-later license](LICENSE).
+
+## Older Cuebar Electron preview
+
+<details>
+<summary>Cuebar v0.1.0 downloads, screenshots and setup (not Exavier)</summary>
 
 A teleprompter and a set of presenter tools that share one desktop app. Write a script, start a timer, float the words above your camera, and save a rehearsal without burning the prompt into the video. Your script and speech stay on your computer.
 
-**[Download the 0.1.0 public preview](https://github.com/rickyczz/cuebar/releases/tag/v0.1.0)** · [Feature comparison](docs/FEATURES.md) · [Build from source](#build-from-source) · [Licensing](licenses/NOTICES.md)
+**[Download the old Cuebar v0.1.0 preview](https://github.com/rickyczz/cuebar/releases/tag/v0.1.0)** · [Feature comparison](docs/FEATURES.md) · [Build from source](#build-from-source) · [Licensing](licenses/NOTICES.md)
 
-![Cuebar script editor, stage cues, playback controls and reader setup](docs/studio.png)
+![Earlier Cuebar Electron preview, not the Exavier native app](docs/studio.png)
 
 ## Install a preview
 
@@ -16,7 +40,7 @@ A teleprompter and a set of presenter tools that share one desktop app. Write a 
 | `Cuebar-0.1.0-macOS-arm64.zip` | Apple silicon (M-series) Mac. Extract the ZIP and move `Cuebar.app` to Applications. |
 | `Cuebar-0.1.0-macOS-x64.zip` | Intel Mac. Extract the ZIP and move `Cuebar.app` to Applications. |
 
-These packages were assembled on Linux with verified Electron 45.8.1 runtimes. **Windows is unsigned; the Mac apps are ad-hoc signed, not Apple Developer ID signed or notarized.** Your operating system may block them. Do not disable security protections. Review the source or build locally when appropriate. No live Windows or macOS hardware tests have been completed. Verify the download against `SHA256SUMS.txt` using `Get-FileHash` on Windows or `shasum -a 256` on macOS.
+These packages were assembled on Linux with verified Electron 45.8.1 runtimes. **Windows is unsigned; the Mac apps are ad-hoc signed, not Apple Developer ID signed or notarized.** Your operating system may block them. Do not disable security protections. Review the source or build locally when appropriate. The [Windows preview launch check](https://github.com/rickyczz/cuebar/actions/runs/50006069985) passed on GitHub Actions; it did not test Exavier. Verify the download against `SHA256SUMS.txt` using `Get-FileHash` on Windows or `shasum -a 256` on macOS.
 
 ## First take
 
@@ -61,8 +85,10 @@ npm run pack -- darwin arm64
 npm run pack -- darwin x64
 ```
 
-See [verification and release checks](docs/RELEASE.md). This release does not install any GitHub workflow or request workflow permissions.
+See [verification and release checks](docs/RELEASE.md). These older preview build commands do not install GitHub workflows or request workflow permissions.
 
-## Sources and license
+## Cuebar preview sources and license
 
 A new cross-platform Electron interface and device layer combine code ported from [Textream](https://github.com/f/textream) (MIT) and [Vorssaint Utils](https://github.com/vorssaint/vorssaint-utils) (GPL-3.0-or-later). These are independent desktop builds, not official builds of either project. See [notices, changes and pinned upstream revisions](licenses/NOTICES.md). The combined program is distributed under [GPL-3.0-or-later](LICENSE), without warranty. Original notices and third-party licenses are retained.
+
+</details>
